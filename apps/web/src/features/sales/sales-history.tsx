@@ -31,6 +31,15 @@ const describe = (sale: Sale) =>
     .join(' · ');
 
 /**
+ * Quién hizo el trabajo o vendió el producto: las profesionales de sus líneas, sin repetir y
+ * en el orden en que aparecen. Las dadas de baja conservan su marca (ADR-0028).
+ */
+const professionals = (sale: Sale) =>
+  [...new Set(sale.lines.flatMap((line) => (line.stylistName ? [line.stylistName] : [])))].join(
+    ', ',
+  );
+
+/**
  * Ventas realizadas: lo que hace falta para cuadrar el día o el turno.
  *
  * Arriba, lo cobrado por método —lo que se compara con el cajón, el datáfono y el banco—;
@@ -227,12 +236,13 @@ export function SalesHistory() {
           </p>
         ) : sales.data?.length ? (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[880px] text-left text-sm">
+            <table className="w-full min-w-[1000px] text-left text-sm">
               <thead className="bg-secondary/60 text-muted-foreground">
                 <tr>
                   <th className="p-3 font-medium">Hora</th>
                   <th className="p-3 font-medium">Venta</th>
                   <th className="p-3 font-medium">Descripción</th>
+                  <th className="p-3 font-medium">Profesional</th>
                   <th className="p-3 font-medium">Clienta</th>
                   <th className="p-3 font-medium">Cobró</th>
                   <th className="p-3 font-medium">Pago</th>
@@ -269,6 +279,9 @@ export function SalesHistory() {
                       </td>
                       <td className="max-w-xs p-3" title={describe(sale)}>
                         <span className="line-clamp-2">{describe(sale) || '—'}</span>
+                      </td>
+                      <td className="max-w-[12rem] p-3" title={professionals(sale)}>
+                        <span className="line-clamp-2">{professionals(sale) || '—'}</span>
                       </td>
                       <td className="p-3">{sale.clientName ?? 'Clienta ocasional'}</td>
                       <td className="p-3">{sale.createdByName ?? '—'}</td>
