@@ -18,6 +18,7 @@ import {
   totalChangeCents,
   type PaymentMethod,
   type PaymentRow,
+  type PaymentStart,
 } from './payment';
 
 type Draft = {
@@ -27,6 +28,14 @@ type Draft = {
   tenderedText: string;
   reference: string;
 };
+
+const paymentDraft = (id: number, method: PaymentMethod): Draft => ({
+  id,
+  method,
+  amountText: '',
+  tenderedText: '',
+  reference: '',
+});
 
 export type ConfirmPayments = (
   payments: ReturnType<typeof toPayments>,
@@ -53,6 +62,8 @@ export function PaymentDialog({
   totalCents,
   summary,
   cashOpen,
+  expanded = false,
+  initialPayment = 'DEFAULT',
   onClose,
   onConfirm,
 }: {
@@ -62,21 +73,24 @@ export function PaymentDialog({
   summary?: ReactNode;
   /** `null` si quien cobra no puede consultar la caja: entonces decide el servidor. */
   cashOpen: boolean | null;
+  expanded?: boolean;
+  initialPayment?: PaymentStart;
   onClose: () => void;
   onConfirm: ConfirmPayments;
 }) {
   const dialogRef = useDialog(onClose);
   const firstInput = useRef<HTMLInputElement>(null);
-  const nextId = useRef(2);
-  const [drafts, setDrafts] = useState<Draft[]>([
-    {
-      id: 1,
-      method: cashOpen === false ? 'CARD' : 'CASH',
-      amountText: '',
-      tenderedText: '',
-      reference: '',
-    },
-  ]);
+  const nextId = useRef(initialPayment === 'SPLIT' ? 3 : 2);
+  const [drafts, setDrafts] = useState<Draft[]>(() => {
+    const defaultMethod = cashOpen === false ? 'CARD' : 'CASH';
+    if (initialPayment === 'SPLIT') {
+      return [
+        paymentDraft(1, defaultMethod),
+        paymentDraft(2, defaultMethod === 'CASH' ? 'CARD' : 'TRANSFER'),
+      ];
+    }
+    return [paymentDraft(1, initialPayment === 'DEFAULT' ? defaultMethod : initialPayment)];
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -126,10 +140,7 @@ export function PaymentDialog({
       });
       const method: PaymentMethod =
         restMethod ?? (current.some((d) => d.method === 'CARD') ? 'TRANSFER' : 'CARD');
-      return [
-        ...fixed,
-        { id: nextId.current++, method, amountText: '', tenderedText: '', reference: '' },
-      ];
+      return [...fixed, paymentDraft(nextId.current++, method)];
     });
   }
 
@@ -165,7 +176,10 @@ export function PaymentDialog({
     >
       <form
         onSubmit={submit}
-        className="max-h-[calc(100dvh-2rem)] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl bg-card p-6"
+        className={cn(
+          'max-h-[calc(100dvh-2rem)] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl bg-card p-6',
+          expanded && 'max-w-2xl p-4 sm:p-6',
+        )}
       >
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
@@ -174,7 +188,9 @@ export function PaymentDialog({
           </div>
           <div className="text-right">
             <p className="text-xs font-semibold uppercase text-muted-foreground">Total</p>
-            <p className="text-3xl font-bold tabular-nums">{money(totalCents / 100)}</p>
+            <p className={cn('text-3xl font-bold tabular-nums', expanded && 'sm:text-4xl')}>
+              {money(totalCents / 100)}
+            </p>
           </div>
         </div>
 
@@ -188,7 +204,10 @@ export function PaymentDialog({
               <legend className="sr-only">Pago {index + 1}</legend>
               <div className="flex items-center gap-2">
                 <div
-                  className="grid flex-1 grid-cols-4 gap-1.5"
+                  className={cn(
+                    'grid flex-1 grid-cols-4 gap-1.5',
+                    expanded && 'grid-cols-2 sm:grid-cols-4',
+                  )}
                   role="group"
                   aria-label="Método de pago"
                 >
@@ -204,6 +223,7 @@ export function PaymentDialog({
                         onClick={() => update(draft.id, { method })}
                         className={cn(
                           'h-11 rounded-lg border text-sm font-semibold transition disabled:opacity-40',
+                          expanded && 'h-12 sm:h-14 sm:text-base',
                           draft.method === method
                             ? 'border-primary bg-primary text-primary-foreground'
                             : 'bg-background hover:border-primary',
@@ -231,6 +251,7 @@ export function PaymentDialog({
                   <span className="font-medium">{last ? 'Resto' : 'Importe'}</span>
                   <input
                     inputMode="decimal"
+                    ref={index === 0 ? firstInput : undefined}
                     // Al dividir, el cursor va a donde hay que escribir cuánto se paga así.
                     autoFocus={!last && draft.amountText === ''}
                     readOnly={last}
@@ -250,13 +271,16 @@ export function PaymentDialog({
                   <label className="flex items-center justify-between gap-3 text-sm">
                     <span className="font-medium">Recibe</span>
                     <input
-                      ref={index === 0 ? firstInput : undefined}
+                      ref={index === 0 && !split ? firstInput : undefined}
                       inputMode="decimal"
                       aria-label="Efectivo recibido"
                       placeholder={(row.amountCents / 100).toFixed(2)}
                       value={draft.tenderedText}
                       onChange={(event) => update(draft.id, { tenderedText: event.target.value })}
-                      className="h-10 w-36 rounded-lg border bg-background px-3 text-right tabular-nums"
+                      className={cn(
+                        'h-10 w-36 rounded-lg border bg-background px-3 text-right tabular-nums',
+                        expanded && 'h-12 text-lg',
+                      )}
                     />
                   </label>
                   <div className="flex flex-wrap justify-end gap-1.5">
@@ -265,7 +289,10 @@ export function PaymentDialog({
                         key={cents}
                         type="button"
                         onClick={() => update(draft.id, { tenderedText: (cents / 100).toFixed(2) })}
-                        className="h-8 rounded-full border px-3 text-xs font-semibold hover:border-primary"
+                        className={cn(
+                          'h-8 rounded-full border px-3 text-xs font-semibold hover:border-primary',
+                          expanded && 'h-11 px-4 text-sm',
+                        )}
                       >
                         {i === 0 ? 'Exacto' : money(cents / 100)}
                       </button>
@@ -306,13 +333,16 @@ export function PaymentDialog({
                 </div>
               ) : (
                 <input
-                  ref={index === 0 ? firstInput : undefined}
+                  ref={index === 0 && !split ? firstInput : undefined}
                   aria-label={`Referencia del pago ${index + 1}`}
                   placeholder={REFERENCE_HINT[draft.method]}
                   maxLength={150}
                   value={draft.reference}
                   onChange={(event) => update(draft.id, { reference: event.target.value })}
-                  className="h-10 w-full rounded-lg border bg-background px-3 text-sm"
+                  className={cn(
+                    'h-10 w-full rounded-lg border bg-background px-3 text-sm',
+                    expanded && 'h-12 text-base',
+                  )}
                 />
               )}
             </fieldset>
@@ -340,7 +370,7 @@ export function PaymentDialog({
 
         {cashOpen === false && (
           <p className="rounded-xl bg-warning/10 p-3 text-sm text-warning">
-            La caja está cerrada: solo se puede cobrar con tarjeta o transferencia.{' '}
+            La caja está cerrada. Para recibir efectivo, primero debes abrirla.{' '}
             <Link href="/caja" className="font-semibold underline">
               Abrir caja
             </Link>
@@ -364,7 +394,10 @@ export function PaymentDialog({
           <Button type="button" variant="ghost" onClick={onClose}>
             Cancelar
           </Button>
-          <Button disabled={busy || !!problem}>
+          <Button
+            className={expanded ? 'min-h-12 text-base' : undefined}
+            disabled={busy || !!problem}
+          >
             {busy ? 'Cobrando…' : `Confirmar ${money(totalCents / 100)}`}
           </Button>
         </div>

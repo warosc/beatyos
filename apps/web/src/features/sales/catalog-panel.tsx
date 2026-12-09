@@ -79,10 +79,12 @@ async function fetchItems(kind: ItemKind, url: string, signal?: AbortSignal) {
  * barras. Escribir y pulsar Enter agrega el primer resultado.
  */
 export function CatalogPanel({
+  expanded,
   onAdd,
   searchRef,
   className,
 }: {
+  expanded: boolean;
   onAdd: (item: SaleItem) => void;
   searchRef: RefObject<HTMLInputElement | null>;
   className?: string;
@@ -204,14 +206,21 @@ export function CatalogPanel({
     <Card className={cn('flex min-h-0 flex-col overflow-hidden', className)}>
       <div className="space-y-3 border-b p-4">
         <div className="flex items-baseline justify-between gap-3">
-          <h1 className="font-display text-2xl font-semibold">Nueva venta</h1>
+          <h1 className={cn('font-display text-2xl font-semibold', expanded && 'text-3xl')}>
+            Nueva venta
+          </h1>
           <p className="hidden text-xs text-muted-foreground sm:block">
             <kbd className="rounded border px-1.5">/</kbd> buscar ·{' '}
             <kbd className="rounded border px-1.5">↑↓</kbd> elegir ·{' '}
             <kbd className="rounded border px-1.5">Enter</kbd> agregar
           </p>
         </div>
-        <label className="flex h-12 items-center gap-2 rounded-xl border bg-background px-3 focus-within:ring-2 focus-within:ring-primary">
+        <label
+          className={cn(
+            'flex h-12 items-center gap-2 rounded-xl border bg-background px-3 focus-within:ring-2 focus-within:ring-primary',
+            expanded && 'h-14 text-lg',
+          )}
+        >
           <Search size={18} className="shrink-0 text-muted-foreground" />
           <input
             ref={searchRef}
@@ -235,7 +244,10 @@ export function CatalogPanel({
                 setText('');
                 searchRef.current?.focus();
               }}
-              className="grid size-8 place-items-center rounded-lg text-muted-foreground hover:bg-muted"
+              className={cn(
+                'grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted',
+                expanded && 'size-10',
+              )}
             >
               <X size={16} />
             </button>
@@ -262,6 +274,7 @@ export function CatalogPanel({
                     className={cn(
                       'h-9 flex-1 rounded-lg text-sm font-semibold text-muted-foreground transition',
                       tab === kind && 'bg-card text-foreground shadow-sm',
+                      expanded && 'h-11 text-base',
                     )}
                   >
                     {kind === 'SERVICE' ? 'Servicios' : 'Productos'}
@@ -271,12 +284,17 @@ export function CatalogPanel({
             )}
             {!!categories.data?.length && (
               <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" aria-label="Categorías">
-                <Chip selected={!categoryId} onClick={() => setCategoryId(null)}>
+                <Chip
+                  expanded={expanded}
+                  selected={!categoryId}
+                  onClick={() => setCategoryId(null)}
+                >
                   Todas
                 </Chip>
                 {categories.data.map((category) => (
                   <Chip
                     key={category.id}
+                    expanded={expanded}
                     selected={categoryId === category.id}
                     onClick={() => setCategoryId(category.id)}
                   >
@@ -292,7 +310,10 @@ export function CatalogPanel({
                   <button
                     key={`${item.kind}-${item.id}`}
                     onClick={() => add(item)}
-                    className="inline-flex h-8 max-w-[14rem] items-center gap-1.5 rounded-full border bg-card px-3 text-xs font-medium hover:border-primary"
+                    className={cn(
+                      'inline-flex h-8 max-w-[14rem] items-center gap-1.5 rounded-full border bg-card px-3 text-xs font-medium hover:border-primary',
+                      expanded && 'h-11 text-sm',
+                    )}
                   >
                     <Plus size={12} className="shrink-0 text-primary" />
                     <span className="truncate">{item.name}</span>
@@ -304,7 +325,12 @@ export function CatalogPanel({
         )}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto max-lg:max-h-[60vh]">
+      <div
+        className={cn(
+          'min-h-0 flex-1 overflow-y-auto',
+          expanded ? 'max-md:max-h-[45dvh]' : 'max-lg:max-h-[60vh]',
+        )}
+      >
         {error ? (
           <p role="alert" className="p-6 text-sm text-danger">
             No se pudo cargar el catálogo.{' '}
@@ -330,6 +356,7 @@ export function CatalogPanel({
                 key={`${item.kind}-${item.id}`}
                 id={`pos-item-${index}`}
                 item={item}
+                expanded={expanded}
                 active={index === active}
                 showKind={searching}
                 onAdd={() => add(item)}
@@ -357,6 +384,7 @@ export function CatalogPanel({
 function CatalogRow({
   id,
   item,
+  expanded,
   active,
   showKind,
   onAdd,
@@ -364,6 +392,7 @@ function CatalogRow({
 }: {
   id: string;
   item: SaleItem;
+  expanded: boolean;
   active: boolean;
   showKind: boolean;
   onAdd: () => void;
@@ -382,6 +411,7 @@ function CatalogRow({
       onMouseMove={onHover}
       className={cn(
         'flex cursor-pointer items-center gap-3 px-4 py-2.5 transition',
+        expanded && 'min-h-16 gap-2 sm:gap-3',
         active && 'bg-muted',
         soldOut && 'cursor-not-allowed opacity-50',
       )}
@@ -392,7 +422,7 @@ function CatalogRow({
         style={{ background: item.color ?? 'var(--color-border)' }}
       />
       <div className="min-w-0 flex-1">
-        <p className="truncate font-medium">{item.name}</p>
+        <p className={cn('truncate font-medium', expanded && 'lg:text-lg')}>{item.name}</p>
         <p className="truncate text-xs text-muted-foreground">
           {showKind && (item.kind === 'SERVICE' ? 'Servicio · ' : 'Producto · ')}
           {item.kind === 'SERVICE'
@@ -414,7 +444,12 @@ function CatalogRow({
           {stock <= 0 ? 'Agotado' : `Quedan ${stock}`}
         </span>
       )}
-      <span className="w-24 text-right font-semibold tabular-nums">
+      <span
+        className={cn(
+          'w-24 text-right font-semibold tabular-nums',
+          expanded && 'w-auto shrink-0 lg:text-lg',
+        )}
+      >
         {money(unitTotalCents(item) / 100)}
       </span>
       <span
@@ -422,6 +457,7 @@ function CatalogRow({
         className={cn(
           'grid size-8 shrink-0 place-items-center rounded-lg text-primary',
           active ? 'bg-primary text-primary-foreground' : 'bg-secondary',
+          expanded && 'size-10',
         )}
       >
         <Plus size={16} />
@@ -431,10 +467,12 @@ function CatalogRow({
 }
 
 function Chip({
+  expanded,
   selected,
   onClick,
   children,
 }: {
+  expanded: boolean;
   selected: boolean;
   onClick: () => void;
   children: React.ReactNode;
@@ -446,6 +484,7 @@ function Chip({
       onClick={onClick}
       className={cn(
         'h-8 shrink-0 rounded-full border px-3 text-xs font-semibold transition',
+        expanded && 'h-10 text-sm',
         selected
           ? 'border-primary bg-primary text-primary-foreground'
           : 'bg-card hover:border-primary',

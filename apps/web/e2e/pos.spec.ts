@@ -249,6 +249,73 @@ test('tras cobrar, Enter empieza la venta siguiente', async ({ page }) => {
   await expect(page.getByRole('combobox', { name: 'Buscar servicio o producto' })).toBeFocused();
 });
 
+test('amplía el punto de venta y conserva la cuenta al salir', async ({ page }) => {
+  const sales = await openPos(page);
+  await addCorte(page);
+  await page.getByRole('button', { name: 'Ampliar punto de venta' }).click();
+
+  const pos = page.getByRole('region', { name: 'Punto de venta' });
+  await expect(pos).toHaveAttribute('data-pos-expanded', '');
+  await expect(page.getByRole('link', { name: 'Abrir perfil', exact: true })).toBeHidden();
+  await expect
+    .poll(() =>
+      pos.evaluate((element) => {
+        const { x, y, width, height } = element.getBoundingClientRect();
+        return x === 0 && y === 0 && width === innerWidth && height === innerHeight;
+      }),
+    )
+    .toBe(true);
+
+  const quick = page.getByRole('group', { name: 'Cobro rápido' });
+  await quick.getByRole('button', { name: 'Transferencia' }).click();
+  const payment = page.getByRole('dialog', { name: 'Cobrar venta' });
+  await expect(payment.getByRole('button', { name: 'Transferencia' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(payment.getByLabel('Referencia del pago 1')).toBeFocused();
+  expect(sales).toHaveLength(0);
+  await payment.getByRole('button', { name: 'Cancelar' }).click();
+
+  await page.getByRole('button', { name: 'Salir de vista ampliada' }).click();
+  await expect(quick).toBeHidden();
+  await expect(page.getByRole('link', { name: 'Abrir perfil', exact: true })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Líneas de la cuenta' })).toContainText(
+    'Corte de dama',
+  );
+  await expect(page.getByRole('button', { name: /Cobrar Q\s*28\.00/ })).toBeEnabled();
+});
+
+test('divide el pago desde la vista ampliada con la caja cerrada', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', { value: undefined });
+  });
+  const sales = await openPos(page, { cashOpen: false });
+  await page.getByRole('button', { name: 'Ampliar punto de venta' }).click();
+  const quick = page.getByRole('group', { name: 'Cobro rápido' });
+  await expect(quick.getByRole('button', { name: 'Tarjeta' })).toBeDisabled();
+  await addCorte(page);
+  await expect(quick.getByRole('button', { name: 'Efectivo' })).toBeDisabled();
+  await quick.getByRole('button', { name: 'Dividir pago' }).click();
+
+  const payment = page.getByRole('dialog', { name: 'Cobrar venta' });
+  await expect(payment.getByLabel('Importe del pago 1')).toBeFocused();
+  await payment.getByLabel('Importe del pago 1').fill('10');
+  await expect(payment.getByLabel('Importe del pago 2')).toHaveValue('18.00');
+  await payment.getByRole('button', { name: /Confirmar/ }).click();
+
+  await expect(page.getByRole('dialog', { name: 'Venta completada' })).toContainText(
+    'Venta F-2026-000007 completada',
+  );
+  expect(sales[0].payments).toEqual([
+    { method: 'CARD', amount: 10 },
+    { method: 'TRANSFER', amount: 18 },
+  ]);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Salir de vista ampliada' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Buscar servicio o producto' })).toBeFocused();
+});
+
 test('con la caja cerrada no deja cobrar en efectivo', async ({ page }) => {
   await openPos(page, { cashOpen: false });
   await addCorte(page);

@@ -241,8 +241,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const onProfile = pathname === '/perfil';
   return (
     <SessionContext.Provider value={user}>
-      <div className="min-h-screen lg:grid lg:grid-cols-[248px_1fr]">
-        <aside className="hidden border-r bg-card px-4 py-6 lg:flex lg:flex-col">
+      <div className="group/shell min-h-screen lg:grid lg:grid-cols-[248px_1fr] lg:has-[[data-pos-expanded]]:grid-cols-1">
+        <aside className="hidden border-r bg-card px-4 py-6 lg:flex lg:flex-col group-has-[[data-pos-expanded]]/shell:hidden">
           <Link
             href="/"
             className="mb-9 flex items-center gap-3 font-display text-xl font-semibold"
@@ -268,8 +268,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <LogoutButton />
           </div>
         </aside>
-        <div className="min-w-0 pb-24 lg:pb-0">
-          <header className="sticky top-0 z-20 flex min-h-17 items-center gap-3 border-b bg-background px-4">
+        <div className="min-w-0 pb-24 lg:pb-0 group-has-[[data-pos-expanded]]/shell:pb-0">
+          <header className="sticky top-0 z-20 flex min-h-17 items-center gap-3 border-b bg-background px-4 group-has-[[data-pos-expanded]]/shell:hidden">
             <span className="mr-auto min-w-0 truncate font-display text-xl">
               {salon.data?.name ?? 'BeautyOS'}
             </span>
@@ -283,7 +283,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {user.lastName?.[0]}
             </Link>
           </header>
-          <main className="mx-auto max-w-[1500px] p-4 sm:p-6 lg:p-8">
+          <main className="mx-auto max-w-[1500px] p-4 sm:p-6 lg:p-8 group-has-[[data-pos-expanded]]/shell:max-w-none group-has-[[data-pos-expanded]]/shell:p-0">
             {permitted ? (
               children
             ) : (
@@ -299,7 +299,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
         <nav
           aria-label="Navegación móvil"
-          className="fixed inset-x-0 bottom-0 z-30 flex overflow-x-auto border-t bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 flex overflow-x-auto border-t bg-card pb-[env(safe-area-inset-bottom)] lg:hidden group-has-[[data-pos-expanded]]/shell:hidden"
         >
           {primary.map(([label, href, Icon]) => (
             <Link

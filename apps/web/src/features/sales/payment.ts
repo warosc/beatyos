@@ -7,6 +7,7 @@
  */
 
 export type PaymentMethod = 'CASH' | 'CARD' | 'TRANSFER' | 'OTHER';
+export type PaymentStart = PaymentMethod | 'DEFAULT' | 'SPLIT';
 
 export const METHOD_LABEL: Record<PaymentMethod, string> = {
   CASH: 'Efectivo',

@@ -1,18 +1,21 @@
 'use client';
 import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BellRing } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { BellRing, Maximize, Minimize } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { useAccess } from '@/components/session-access';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { CASH_KEY, fetchCurrentCash } from '@/features/cash/cash-api';
 import { fetchPendingCount, PENDING_COUNT_KEY, problem } from '@/features/service-tickets/types';
 import { loadOptions } from '@/lib/pagination';
 import { sessionFetch } from '@/lib/session-fetch';
+import { cn } from '@/lib/utils';
 import { addItem, cartTotals, toCents, toSaleLines, type CartLine, type SaleItem } from './cart';
 import { CartPanel, type Notice } from './cart-panel';
 import { CatalogPanel, FREQUENT_KEY } from './catalog-panel';
 import type { PosClient } from './client-combobox';
 import { recordSale } from './frequent-items';
+import type { PaymentStart } from './payment';
 import { PaymentDialog, type ConfirmPayments } from './payment-dialog';
 import { SaleComplete } from './sale-complete';
 import { SaleDialog } from './sale-dialog';
@@ -39,6 +42,9 @@ export function Pos() {
   const qc = useQueryClient();
   const { can } = useAccess();
   const searchRef = useRef<HTMLInputElement>(null);
+  const posRef = useRef<HTMLElement>(null);
+  const changingFullscreen = useRef(false);
+  const [expanded, setExpanded] = useState(false);
   const [lines, setLinesState] = useState<CartLine[]>([]);
   // La cuenta más reciente, también entre dos renders: dos artículos agregados seguidos —o
   // uno que llega de una búsqueda aún en curso— no deben pisarse con una copia vieja.
@@ -51,7 +57,7 @@ export function Pos() {
   // `undefined` mientras nadie lo ha elegido: entonces atiende quien cobra, si es estilista.
   const [chosenStylist, setChosenStylist] = useState<string | null | undefined>(undefined);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const [paying, setPaying] = useState(false);
+  const [paymentStart, setPaymentStart] = useState<PaymentStart | null>(null);
   const [completed, setCompleted] = useState<Completed | null>(null);
   const [printing, setPrinting] = useState(false);
 
@@ -97,10 +103,44 @@ export function Pos() {
     setNotice(result.error ? { kind: 'error', text: result.error } : null);
   }
 
-  function openPayment() {
-    if (!canCharge || !lines.length || paying || completed) return;
+  useEffect(() => {
+    const pos = posRef.current;
+    if (!pos) return;
+
+    function syncFullscreen() {
+      if (document.fullscreenElement !== pos) setExpanded(false);
+    }
+
+    pos.addEventListener('fullscreenchange', syncFullscreen);
+    return () => pos.removeEventListener('fullscreenchange', syncFullscreen);
+  }, []);
+
+  async function toggleExpanded() {
+    const pos = posRef.current;
+    if (!pos || changingFullscreen.current) return;
+
+    changingFullscreen.current = true;
+    try {
+      if (expanded) {
+        if (document.fullscreenElement === pos) {
+          await document.exitFullscreen().catch(() => undefined);
+        }
+        setExpanded(document.fullscreenElement === pos);
+      } else {
+        // La app también se amplía cuando el navegador no admite pantalla completa.
+        setExpanded(true);
+        await pos.requestFullscreen?.().catch(() => undefined);
+      }
+    } finally {
+      changingFullscreen.current = false;
+    }
+  }
+
+  function openPayment(start: PaymentStart = 'DEFAULT') {
+    if (!canCharge || !lines.length || paymentStart || completed) return;
+    if (start === 'CASH' && cashOpen === false) return;
     setNotice(null);
-    setPaying(true);
+    setPaymentStart(start);
   }
 
   usePosShortcuts({ onSearch: () => searchRef.current?.focus(), onCharge: openPayment });
@@ -115,7 +155,7 @@ export function Pos() {
 
     const { data } = (await response.json()) as { data: Sale };
     recordSale(lines.map((line) => line.item));
-    setPaying(false);
+    setPaymentStart(null);
     // Lo entregado en efectivo es lo cobrado en efectivo más el vuelto. Solo existe ahora:
     // la API no lo guarda, así que solo el comprobante del momento lo muestra.
     const cashCents = payments
@@ -150,12 +190,66 @@ export function Pos() {
   const pending = pendingTickets.data ?? 0;
 
   return (
-    <div className="flex flex-col gap-4 lg:h-[calc(100dvh-8.25rem)]">
-      <SalesTabs />
+    <section
+      ref={posRef}
+      aria-label="Punto de venta"
+      data-pos-expanded={expanded ? '' : undefined}
+      className={cn(
+        'flex flex-col gap-4',
+        expanded
+          ? 'h-dvh w-full overflow-auto overscroll-contain bg-background p-3 sm:p-4 lg:p-6'
+          : 'lg:h-[calc(100dvh-8.25rem)]',
+      )}
+      onKeyDown={(event) => {
+        if (
+          event.key === 'Escape' &&
+          !event.defaultPrevented &&
+          expanded &&
+          !paymentStart &&
+          !completed &&
+          document.fullscreenElement !== posRef.current
+        ) {
+          event.preventDefault();
+          void toggleExpanded();
+        }
+      }}
+    >
+      <div
+        className={cn(
+          'flex shrink-0 flex-wrap items-center justify-between gap-2',
+          expanded && 'sticky top-0 z-40 bg-background py-1',
+        )}
+      >
+        {expanded ? (
+          <>
+            <p className="hidden font-display text-xl font-semibold md:block">Punto de venta</p>
+            {lines.length > 0 && (
+              <a
+                href="#pos-account"
+                className={cn(buttonVariants({ variant: 'outline' }), 'md:hidden')}
+              >
+                Ver cuenta
+              </a>
+            )}
+          </>
+        ) : (
+          <SalesTabs />
+        )}
+        <Button
+          type="button"
+          variant="outline"
+          aria-label={expanded ? 'Salir de vista ampliada' : 'Ampliar punto de venta'}
+          className={cn('ml-auto', expanded && 'sm:min-h-12 sm:text-base')}
+          onClick={() => void toggleExpanded()}
+        >
+          {expanded ? <Minimize size={18} /> : <Maximize size={18} />}
+          {expanded ? 'Salir de vista ampliada' : 'Ampliar'}
+        </Button>
+      </div>
       {pending > 0 && (
         <Link
           href="/caja"
-          className="flex items-center gap-2 rounded-xl border border-primary/30 bg-primary/5 px-4 py-2.5 text-sm hover:bg-primary/10"
+          className="flex shrink-0 items-center gap-2 rounded-xl border border-primary/30 bg-primary/5 px-4 py-2.5 text-sm hover:bg-primary/10"
         >
           <BellRing size={16} className="shrink-0 text-primary" />
           <span>
@@ -166,9 +260,17 @@ export function Pos() {
           <strong className="ml-auto text-primary">Ir a Caja →</strong>
         </Link>
       )}
-      <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(380px,460px)]">
-        <CatalogPanel onAdd={add} searchRef={searchRef} />
+      <div
+        className={cn(
+          'grid gap-4',
+          expanded
+            ? 'md:min-h-[38rem] md:flex-1 md:grid-cols-[minmax(0,1fr)_minmax(330px,42%)] lg:grid-cols-[minmax(0,1fr)_minmax(420px,41%)]'
+            : 'min-h-0 flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(380px,460px)]',
+        )}
+      >
+        <CatalogPanel expanded={expanded} onAdd={add} searchRef={searchRef} />
         <CartPanel
+          expanded={expanded}
           lines={lines}
           onLines={setLines}
           stylists={canChooseStylist ? (stylists.data ?? []) : null}
@@ -186,13 +288,15 @@ export function Pos() {
         />
       </div>
 
-      {paying && (
+      {paymentStart && (
         <PaymentDialog
           title="Cobrar venta"
           subtitle={`${client?.fullName ?? 'Clienta ocasional'} · ${lines.length} ${lines.length === 1 ? 'línea' : 'líneas'}`}
           totalCents={cartTotals(lines).totalCents}
           cashOpen={cashOpen}
-          onClose={() => setPaying(false)}
+          expanded={expanded}
+          initialPayment={paymentStart}
+          onClose={() => setPaymentStart(null)}
           onConfirm={confirm}
         />
       )}
@@ -214,6 +318,6 @@ export function Pos() {
           onClose={nextSale}
         />
       )}
-    </div>
+    </section>
   );
 }

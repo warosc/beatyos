@@ -28,12 +28,14 @@ export function ClientCombobox({
   onChange,
   placeholder = 'Clienta ocasional · buscar por nombre o teléfono',
   label = 'Clienta de la venta',
+  className,
 }: {
   value: PosClient | null;
   onChange: (client: PosClient | null) => void;
   placeholder?: string;
   /** Nombre accesible del buscador. */
   label?: string;
+  className?: string;
 }) {
   const listId = useId();
   const [text, setText] = useState('');
@@ -79,7 +81,12 @@ export function ClientCombobox({
   if (value) {
     return (
       <div className="space-y-2">
-        <div className="flex h-11 items-center gap-2 rounded-xl border bg-secondary px-3">
+        <div
+          className={cn(
+            'flex h-11 items-center gap-2 rounded-xl border bg-secondary px-3',
+            className,
+          )}
+        >
           <UserRound size={16} className="shrink-0 text-primary" />
           <div className="min-w-0 flex-1 leading-tight">
             <p className="truncate text-sm font-semibold">{value.fullName}</p>
@@ -128,7 +135,7 @@ export function ClientCombobox({
         aria-activedescendant={open && options[active] ? `${listId}-${active}` : undefined}
         aria-label={label}
         placeholder={placeholder}
-        className="h-11 w-full rounded-xl border bg-background px-3 text-sm"
+        className={cn('h-11 w-full rounded-xl border bg-background px-3 text-sm', className)}
       />
       {open && (
         <ul

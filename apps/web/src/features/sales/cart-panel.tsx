@@ -1,5 +1,17 @@
 'use client';
-import { AlertCircle, Minus, Percent, Plus, ShoppingBag, Trash2 } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowLeftRight,
+  Banknote,
+  CreditCard,
+  Minus,
+  Percent,
+  Plus,
+  ShoppingBag,
+  Split,
+  Trash2,
+  Wallet,
+} from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -16,9 +28,17 @@ import {
   type CartLine,
 } from './cart';
 import { ClientCombobox, type PosClient } from './client-combobox';
+import { METHOD_LABEL, METHODS, type PaymentMethod, type PaymentStart } from './payment';
 import { StylistSelect, type PosStylist } from './stylist-select';
 
 export type Notice = { kind: 'success' | 'error'; text: string };
+
+const METHOD_ICON: Record<PaymentMethod, typeof Banknote> = {
+  CASH: Banknote,
+  CARD: CreditCard,
+  TRANSFER: ArrowLeftRight,
+  OTHER: Wallet,
+};
 
 /**
  * La cuenta que se está armando: quién es la clienta, quién hizo cada cosa y cuánto suma.
@@ -27,6 +47,7 @@ export type Notice = { kind: 'success' | 'error'; text: string };
  * las líneas nuevas; cada línea se puede corregir después.
  */
 export function CartPanel({
+  expanded,
   lines,
   onLines,
   stylists,
@@ -43,6 +64,7 @@ export function CartPanel({
   onCharge,
   className,
 }: {
+  expanded: boolean;
   lines: CartLine[];
   onLines: (lines: CartLine[]) => void;
   /** `null` cuando quien cobra no puede elegir profesional: sus líneas son suyas. */
@@ -57,7 +79,7 @@ export function CartPanel({
   cashOpen: boolean | null;
   notice: Notice | null;
   onNotice: (notice: Notice | null) => void;
-  onCharge: () => void;
+  onCharge: (start?: PaymentStart) => void;
   className?: string;
 }) {
   const totals = cartTotals(lines);
@@ -73,10 +95,18 @@ export function CartPanel({
   const unassigned = lines.some((line) => line.item.kind === 'SERVICE' && !line.stylistId);
 
   return (
-    <Card className={cn('flex min-h-0 flex-col overflow-hidden', className)}>
+    <Card
+      id="pos-account"
+      className={cn('flex min-h-0 flex-col overflow-hidden', expanded && 'scroll-mt-20', className)}
+    >
       <div className="space-y-3 border-b p-4">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="flex items-center gap-2 font-display text-xl font-semibold">
+          <h2
+            className={cn(
+              'flex items-center gap-2 font-display text-xl font-semibold',
+              expanded && 'text-2xl',
+            )}
+          >
             <ShoppingBag size={20} className="text-primary" />
             Cuenta
           </h2>
@@ -91,7 +121,13 @@ export function CartPanel({
             </span>
           )}
         </div>
-        {canChooseClient && <ClientCombobox value={client} onChange={onClient} />}
+        {canChooseClient && (
+          <ClientCombobox
+            value={client}
+            onChange={onClient}
+            className={expanded ? 'h-12 text-base' : undefined}
+          />
+        )}
         {stylists && (
           <label className="flex items-center gap-3 text-sm">
             <span className="w-16 shrink-0 font-medium">Atiende</span>
@@ -100,7 +136,7 @@ export function CartPanel({
               value={defaultStylistId}
               onChange={onDefaultStylist}
               label="Profesional de las líneas nuevas"
-              className="flex-1"
+              className={cn('flex-1', expanded && 'h-12 text-base')}
             />
           </label>
         )}
@@ -112,6 +148,7 @@ export function CartPanel({
             {lines.map((line) => (
               <LineEditor
                 key={line.key}
+                expanded={expanded}
                 line={line}
                 lines={lines}
                 onLines={onLines}
@@ -138,7 +175,12 @@ export function CartPanel({
               <Row label="Descuentos" cents={-totals.discountCents} />
             </>
           )}
-          <div className="flex items-baseline justify-between pt-1 text-xl font-bold">
+          <div
+            className={cn(
+              'flex items-baseline justify-between pt-1 text-xl font-bold',
+              expanded && 'text-2xl',
+            )}
+          >
             <dt>Total</dt>
             <dd className="tabular-nums">{money(totals.totalCents / 100)}</dd>
           </div>
@@ -161,12 +203,54 @@ export function CartPanel({
           </p>
         )}
         {canCharge && (
-          <Button className="h-14 w-full text-base" disabled={!lines.length} onClick={onCharge}>
-            Cobrar {money(totals.totalCents / 100)}
-            <kbd className="ml-1 rounded border border-primary-foreground/40 px-1.5 text-xs font-normal">
-              F2
-            </kbd>
-          </Button>
+          <div className="space-y-2">
+            <Button
+              className={cn('h-14 w-full text-base', expanded && 'h-16 text-lg')}
+              disabled={!lines.length}
+              onClick={() => onCharge()}
+            >
+              Cobrar {money(totals.totalCents / 100)}
+              <kbd className="ml-1 rounded border border-primary-foreground/40 px-1.5 text-xs font-normal pointer-coarse:hidden">
+                F2
+              </kbd>
+            </Button>
+            {expanded && (
+              <div
+                className="grid grid-cols-2 gap-2 xl:grid-cols-3"
+                role="group"
+                aria-label="Cobro rápido"
+              >
+                {METHODS.map((method) => {
+                  const Icon = METHOD_ICON[method];
+                  const cashBlocked = method === 'CASH' && cashOpen === false;
+                  return (
+                    <Button
+                      key={method}
+                      type="button"
+                      variant="outline"
+                      className="min-h-12 px-2"
+                      title={cashBlocked ? 'La caja está cerrada' : undefined}
+                      disabled={!lines.length || cashBlocked}
+                      onClick={() => onCharge(method)}
+                    >
+                      <Icon size={18} className="shrink-0 text-primary" />
+                      {METHOD_LABEL[method]}
+                    </Button>
+                  );
+                })}
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="col-span-2 min-h-12"
+                  disabled={!lines.length}
+                  onClick={() => onCharge('SPLIT')}
+                >
+                  <Split size={18} className="text-primary" />
+                  Dividir pago
+                </Button>
+              </div>
+            )}
+          </div>
         )}
       </div>
     </Card>
@@ -183,6 +267,7 @@ function Row({ label, cents, small = false }: { label: string; cents: number; sm
 }
 
 function LineEditor({
+  expanded,
   line,
   lines,
   onLines,
@@ -190,6 +275,7 @@ function LineEditor({
   stylists,
   canDiscount,
 }: {
+  expanded: boolean;
   line: CartLine;
   lines: CartLine[];
   onLines: (lines: CartLine[]) => void;
@@ -207,7 +293,7 @@ function LineEditor({
   }
 
   return (
-    <li className="rounded-xl border bg-background p-3">
+    <li className={cn('rounded-xl border bg-background p-3', expanded && 'text-base lg:p-4')}>
       <div className="flex items-start gap-2">
         <span
           aria-hidden
@@ -228,7 +314,10 @@ function LineEditor({
           type="button"
           aria-label={`Quitar ${line.item.name}`}
           onClick={() => onLines(removeLine(lines, line.key))}
-          className="-mr-1 grid size-8 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-danger"
+          className={cn(
+            '-mr-1 grid size-8 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-danger',
+            expanded && 'size-10',
+          )}
         >
           <Trash2 size={16} />
         </button>
@@ -242,7 +331,7 @@ function LineEditor({
             onChange={(id) => onLines(setStylist(lines, line.key, id))}
             serviceId={line.item.kind === 'SERVICE' ? line.item.id : undefined}
             label={`Profesional de ${line.item.name}`}
-            className="min-w-[8rem] flex-1"
+            className={cn('min-w-[8rem] flex-1', expanded && 'h-11 text-base')}
           />
         )}
         <div className="flex items-center rounded-lg border">
@@ -251,7 +340,10 @@ function LineEditor({
             aria-label={`Una menos de ${line.item.name}`}
             disabled={line.quantity <= 1}
             onClick={() => quantity(line.quantity - 1)}
-            className="grid size-10 place-items-center rounded-l-lg hover:bg-muted disabled:opacity-40"
+            className={cn(
+              'grid size-10 place-items-center rounded-l-lg hover:bg-muted disabled:opacity-40',
+              expanded && 'size-11',
+            )}
           >
             <Minus size={14} />
           </button>
@@ -264,13 +356,19 @@ function LineEditor({
             onChange={(event) => {
               if (event.target.value !== '') quantity(Number(event.target.value));
             }}
-            className="h-10 w-14 border-x bg-transparent text-center tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+            className={cn(
+              'h-10 w-14 border-x bg-transparent text-center tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none',
+              expanded && 'h-11',
+            )}
           />
           <button
             type="button"
             aria-label={`Una más de ${line.item.name}`}
             onClick={() => quantity(line.quantity + 1)}
-            className="grid size-10 place-items-center rounded-r-lg hover:bg-muted"
+            className={cn(
+              'grid size-10 place-items-center rounded-r-lg hover:bg-muted',
+              expanded && 'size-11',
+            )}
           >
             <Plus size={14} />
           </button>
@@ -281,7 +379,7 @@ function LineEditor({
             variant="outline"
             aria-expanded={editingDiscount}
             onClick={() => setEditingDiscount((open) => !open)}
-            className="min-h-10 px-3"
+            className={cn('min-h-10 px-3', expanded && 'min-h-11')}
           >
             <Percent size={14} />
             Descuento
