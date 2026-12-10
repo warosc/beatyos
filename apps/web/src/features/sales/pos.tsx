@@ -10,7 +10,15 @@ import { fetchPendingCount, PENDING_COUNT_KEY, problem } from '@/features/servic
 import { loadOptions } from '@/lib/pagination';
 import { sessionFetch } from '@/lib/session-fetch';
 import { cn } from '@/lib/utils';
-import { addItem, cartTotals, toCents, toSaleLines, type CartLine, type SaleItem } from './cart';
+import {
+  addItem,
+  cartTotals,
+  linesWithoutStylist,
+  toCents,
+  toSaleLines,
+  type CartLine,
+  type SaleItem,
+} from './cart';
 import { CartPanel, type Notice } from './cart-panel';
 import { CatalogPanel, FREQUENT_KEY } from './catalog-panel';
 import type { PosClient } from './client-combobox';
@@ -60,6 +68,8 @@ export function Pos() {
   const [paymentStart, setPaymentStart] = useState<PaymentStart | null>(null);
   const [completed, setCompleted] = useState<Completed | null>(null);
   const [printing, setPrinting] = useState(false);
+  // Se intentó cobrar con líneas sin profesional: la cuenta las marca hasta asignarlas.
+  const [flagMissingStylist, setFlagMissingStylist] = useState(false);
 
   const canCharge = can('invoices.create', 'payments.create');
   const canChooseStylist = can('stylists.read');
@@ -139,6 +149,23 @@ export function Pos() {
   function openPayment(start: PaymentStart = 'DEFAULT') {
     if (!canCharge || !lines.length || paymentStart || completed) return;
     if (start === 'CASH' && cashOpen === false) return;
+    // Todo lo que se vende lo atiende una profesional. Quien no puede elegirla cobra a su
+    // nombre, y sin profesionales activas no hay a quién asignar: solo ahí no se exige.
+    const team = canChooseStylist ? (stylists.data ?? []) : [];
+    if (team.length && linesWithoutStylist(lines).length) {
+      setNotice(null);
+      setFlagMissingStylist(true);
+      // Tras el render, cuando el selector ya está marcado: se elige con el teclado.
+      setTimeout(
+        () =>
+          document
+            .querySelector<HTMLSelectElement>('#pos-account select[aria-invalid="true"]')
+            ?.focus(),
+        0,
+      );
+      return;
+    }
+    setFlagMissingStylist(false);
     setNotice(null);
     setPaymentStart(start);
   }
@@ -285,6 +312,7 @@ export function Pos() {
           notice={notice}
           onNotice={setNotice}
           onCharge={openPayment}
+          flagMissingStylist={flagMissingStylist}
         />
       </div>
 

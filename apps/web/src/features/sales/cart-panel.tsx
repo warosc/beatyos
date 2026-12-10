@@ -20,6 +20,7 @@ import {
   cartTotals,
   discountFromPercent,
   lineAmounts,
+  linesWithoutStylist,
   removeLine,
   setDiscount,
   setQuantity,
@@ -62,6 +63,7 @@ export function CartPanel({
   notice,
   onNotice,
   onCharge,
+  flagMissingStylist = false,
   className,
 }: {
   expanded: boolean;
@@ -80,6 +82,8 @@ export function CartPanel({
   notice: Notice | null;
   onNotice: (notice: Notice | null) => void;
   onCharge: (start?: PaymentStart) => void;
+  /** Se intentó cobrar con líneas sin profesional: se marcan en rojo hasta asignarlas. */
+  flagMissingStylist?: boolean;
   className?: string;
 }) {
   const totals = cartTotals(lines);
@@ -92,7 +96,9 @@ export function CartPanel({
     }
     previousCount.current = lines.length;
   }, [lines.length]);
-  const unassigned = lines.some((line) => line.item.kind === 'SERVICE' && !line.stylistId);
+  // Sin profesionales activas no hay a quién asignar: entonces no se exige.
+  const missing = stylists?.length ? linesWithoutStylist(lines) : [];
+  const flagged = flagMissingStylist && missing.length > 0;
 
   return (
     <Card
@@ -155,6 +161,7 @@ export function CartPanel({
                 onNotice={onNotice}
                 stylists={stylists}
                 canDiscount={canDiscount}
+                missingStylist={flagged && !line.stylistId}
               />
             ))}
           </ul>
@@ -185,10 +192,25 @@ export function CartPanel({
             <dd className="tabular-nums">{money(totals.totalCents / 100)}</dd>
           </div>
         </dl>
-        {unassigned && stylists && (
-          <p className="text-xs text-warning">
-            Hay servicios sin profesional: no sumarán comisión a nadie.
+        {flagged ? (
+          <p
+            role="alert"
+            className="flex items-start gap-2 rounded-xl bg-danger/10 p-3 text-sm text-danger"
+          >
+            <AlertCircle className="mt-0.5 shrink-0" size={16} />
+            <span>
+              No has agregado profesional en:{' '}
+              <strong>{missing.map((line) => line.item.name).join(', ')}</strong>. Elige quién
+              atendió cada uno para poder cobrar.
+            </span>
           </p>
+        ) : (
+          missing.length > 0 && (
+            <p className="text-xs text-warning">
+              Falta asignar profesional en {missing.length}{' '}
+              {missing.length === 1 ? 'línea' : 'líneas'}: hay que hacerlo antes de cobrar.
+            </p>
+          )
         )}
         {notice && (
           <p
@@ -274,6 +296,7 @@ function LineEditor({
   onNotice,
   stylists,
   canDiscount,
+  missingStylist,
 }: {
   expanded: boolean;
   line: CartLine;
@@ -282,6 +305,7 @@ function LineEditor({
   onNotice: (notice: Notice | null) => void;
   stylists: PosStylist[] | null;
   canDiscount: boolean;
+  missingStylist: boolean;
 }) {
   const [editingDiscount, setEditingDiscount] = useState(false);
   const amounts = lineAmounts(line);
@@ -331,6 +355,7 @@ function LineEditor({
             onChange={(id) => onLines(setStylist(lines, line.key, id))}
             serviceId={line.item.kind === 'SERVICE' ? line.item.id : undefined}
             label={`Profesional de ${line.item.name}`}
+            invalid={missingStylist}
             className={cn('min-w-[8rem] flex-1', expanded && 'h-11 text-base')}
           />
         )}

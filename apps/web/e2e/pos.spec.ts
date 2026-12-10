@@ -44,7 +44,8 @@ async function openPos(
   await page.route('**/api/inventory?resource=products**', (r) =>
     r.fulfill({ json: { data: [] } }),
   );
-  await page.route('**/api/stylists/me', (r) => r.fulfill({ json: { data: null } }));
+  // Quien cobra es Sofía: sus líneas salen a su nombre, que es como se cobra siempre.
+  await page.route('**/api/stylists/me', (r) => r.fulfill({ json: { data: stylists[0] } }));
   await page.route('**/api/service-tickets?**', (r) => r.fulfill({ json: { data: [] } }));
   await page.route('**/api/cash?resource=current', (r) =>
     r.fulfill({ json: { data: cashOpen ? { id: 'cash-1', status: 'OPEN' } : null } }),
@@ -122,6 +123,30 @@ test('atribuye cada línea a su estilista, aunque sea el mismo servicio', async 
   await expect(page.getByText('Venta F-2026-000007 completada')).toBeVisible();
   expect(sales[0].lines.map((line) => line.stylistId)).toEqual(['sofia', 'karla']);
   expect(sales[0].payments).toEqual([{ method: 'CARD', amount: 56, reference: '4242' }]);
+});
+
+test('no deja cobrar una línea sin profesional hasta asignarla', async ({ page }) => {
+  const sales = await openPos(page);
+  await page
+    .getByLabel('Profesional de las líneas nuevas')
+    .selectOption({ label: 'Sin profesional' });
+  await addCorte(page);
+
+  await page.getByRole('button', { name: /Cobrar/ }).click();
+  const alerta = page.locator('#pos-account').getByRole('alert');
+  await expect(alerta).toContainText('No has agregado profesional en: Corte de dama');
+  await expect(page.getByRole('dialog', { name: 'Cobrar venta' })).toHaveCount(0);
+  const linea = page.getByLabel('Profesional de Corte de dama');
+  await expect(linea).toHaveAttribute('aria-invalid', 'true');
+  await expect(linea).toBeFocused();
+
+  await linea.selectOption({ label: 'Karla' });
+  await expect(alerta).toHaveCount(0);
+  await page.keyboard.press('F2');
+  await page.getByLabel('Efectivo recibido').fill('28');
+  await page.getByRole('button', { name: /Confirmar/ }).click();
+  await expect(page.getByText('Venta F-2026-000007 completada')).toBeVisible();
+  expect(sales[0].lines.map((line) => line.stylistId)).toEqual(['karla']);
 });
 
 test('no pierde el segundo artículo si se teclea antes de que llegue el primero', async ({

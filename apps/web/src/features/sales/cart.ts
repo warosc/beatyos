@@ -132,6 +132,13 @@ export function setQuantity(
 }
 
 /**
+ * Líneas sin profesional. Todo lo que se vende lo atiende alguien, servicio o producto: sin
+ * ella la venta no suma a nadie al cuadrar la caja ni paga comisión, así que no se cobra.
+ */
+export const linesWithoutStylist = (lines: readonly CartLine[]): CartLine[] =>
+  lines.filter((line) => !line.stylistId);
+
+/**
  * Reasigna la profesional de una línea. Si ya había una línea del mismo servicio con esa
  * profesional, se funden: la API no admite dos líneas idénticas.
  */

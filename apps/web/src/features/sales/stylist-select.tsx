@@ -24,6 +24,7 @@ export function StylistSelect({
   onChange,
   serviceId,
   label,
+  invalid = false,
   className,
 }: {
   stylists: readonly PosStylist[];
@@ -31,6 +32,8 @@ export function StylistSelect({
   onChange: (stylistId: string | null) => void;
   serviceId?: string;
   label: string;
+  /** Marca en rojo que falta elegirla: no se puede cobrar así. */
+  invalid?: boolean;
   className?: string;
 }) {
   const able = serviceId ? stylists.filter((s) => canPerform(s, serviceId)) : stylists;
@@ -44,11 +47,13 @@ export function StylistSelect({
   return (
     <select
       aria-label={label}
+      aria-invalid={invalid || undefined}
       value={value ?? ''}
       onChange={(event) => onChange(event.target.value || null)}
       className={cn(
         'h-10 min-w-0 rounded-lg border bg-background px-2 text-sm',
         !value && 'text-muted-foreground',
+        invalid && 'border-danger text-danger ring-1 ring-danger',
         className,
       )}
     >
