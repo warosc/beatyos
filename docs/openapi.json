@@ -12147,6 +12147,10 @@
           "stylistName": {
             "type": "string"
           },
+          "sold": {
+            "type": "string",
+            "description": "Servicios más productos vendidos a su nombre, después de descuentos."
+          },
           "total": {
             "type": "string",
             "description": "Servicios más productos: lo que se le entrega."
@@ -12157,6 +12161,7 @@
           "products",
           "stylistId",
           "stylistName",
+          "sold",
           "total"
         ]
       },

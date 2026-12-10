@@ -16,6 +16,8 @@ export interface StylistCommissionPayout {
   readonly stylistName: string;
   readonly services: CommissionBucket;
   readonly products: CommissionBucket;
+  /** Servicios más productos vendidos: lo que cobró a su nombre, para cuadrar la venta del día. */
+  readonly sold: Money;
   /** Servicios más productos: lo que se le entrega al cerrar la caja. */
   readonly total: Money;
 }
@@ -62,6 +64,7 @@ export const commissionPayouts = (
       stylistId,
       stylistName: names.get(stylistId) ?? 'Profesional',
       ...buckets,
+      sold: buckets.services.sold.add(buckets.products.sold),
       total: buckets.services.commission.add(buckets.products.commission),
     }))
     .sort((a, b) => a.stylistName.localeCompare(b.stylistName, 'es'));

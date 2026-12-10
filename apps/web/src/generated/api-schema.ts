@@ -3740,6 +3740,8 @@ export interface components {
             products: components["schemas"]["CommissionBucketResponse"];
             stylistId: string;
             stylistName: string;
+            /** @description Servicios más productos vendidos a su nombre, después de descuentos. */
+            sold: string;
             /** @description Servicios más productos: lo que se le entrega. */
             total: string;
         };

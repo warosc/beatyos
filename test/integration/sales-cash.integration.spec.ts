@@ -778,6 +778,8 @@ describe('Ventas y caja (integración)', () => {
           services: { count: 1, sold: '30.25', commission: '4.54' },
           // 10 % de 100,00.
           products: { count: 2, sold: '100.00', commission: '10.00' },
+          // Lo que vendió en total: 30,25 + 100,00.
+          sold: '130.25',
           total: '14.54',
         },
       ]);

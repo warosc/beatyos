@@ -58,6 +58,8 @@ export type StylistCommission = {
   stylistName: string;
   services: CommissionBucket;
   products: CommissionBucket;
+  /** Servicios más productos vendidos a su nombre, después de descuentos. */
+  sold: string;
   /** Servicios más productos: lo que se le entrega. */
   total: string;
 };

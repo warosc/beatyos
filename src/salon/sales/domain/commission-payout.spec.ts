@@ -30,6 +30,7 @@ describe('commissionPayouts', () => {
     expect(sara.services.commission.toDecimalString()).toBe('18.00');
     expect(sara.products.count).toBe(1);
     expect(sara.products.commission.toDecimalString()).toBe('5.00');
+    expect(sara.sold.toDecimalString()).toBe('140.00');
     expect(sara.total.toDecimalString()).toBe('23.00');
   });
 
@@ -38,6 +39,7 @@ describe('commissionPayouts', () => {
 
     expect(sara.products.count).toBe(0);
     expect(sara.products.commission.toDecimalString()).toBe('0.00');
+    expect(sara.sold.toDecimalString()).toBe('30.00');
     expect(sara.total.toDecimalString()).toBe('6.00');
   });
 

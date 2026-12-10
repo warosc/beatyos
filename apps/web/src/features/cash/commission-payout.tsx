@@ -1,4 +1,5 @@
 'use client';
+import { toCents } from '@/features/sales/cart';
 import type { StylistCommission } from '@/features/sales/types';
 import { money } from '@/lib/utils';
 
@@ -7,11 +8,16 @@ import { money } from '@/lib/utils';
  *
  * Servicios y productos se muestran por separado porque son dos comisiones distintas, cada
  * una con su porcentaje; el total es lo que se le entrega al cerrar la caja. Es informativo:
- * no sale de la caja ni cambia el efectivo esperado.
+ * no sale de la caja ni cambia el efectivo esperado. El total de venta de cada una sirve para
+ * cuadrar: sumados dan lo vendido en el turno con profesional asignada.
  */
 
 /** Unidades sin ceros de relleno: «3», «1.5». */
 const units = (count: number) => String(Math.round(count * 1000) / 1000);
+
+/** Suma importes en centavos, para que el pie de la tabla no arrastre errores de redondeo. */
+const sum = (amounts: readonly string[]) =>
+  amounts.reduce((total, amount) => total + toCents(amount), 0) / 100;
 
 /** Tabla del resumen del turno, para revisar antes de cerrar. */
 export function CommissionPayoutTable({
@@ -24,8 +30,8 @@ export function CommissionPayoutTable({
       <div className="p-5 pb-3">
         <h3 className="font-display text-lg font-semibold">Comisiones del turno</h3>
         <p className="mt-1 text-sm text-muted-foreground">
-          Lo que ganó cada profesional con lo cobrado en este turno. Es informativo: no sale de la
-          caja.
+          Lo que vendió y lo que ganó cada profesional en este turno. La comisión es informativa:
+          no sale de la caja. Solo cuentan las ventas con profesional asignada.
         </p>
       </div>
       {!commissions ? (
@@ -36,7 +42,7 @@ export function CommissionPayoutTable({
         </p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[560px] text-sm">
+          <table className="w-full min-w-[680px] text-sm">
             <thead className="bg-secondary/60 text-muted-foreground">
               <tr>
                 <th className="p-3 text-left font-medium">Profesional</th>
@@ -44,6 +50,7 @@ export function CommissionPayoutTable({
                 <th className="p-3 text-right font-medium">Comisión</th>
                 <th className="p-3 text-right font-medium">Productos</th>
                 <th className="p-3 text-right font-medium">Comisión</th>
+                <th className="p-3 text-right font-medium">Total de venta</th>
                 <th className="p-3 text-right font-medium">Total a pagar</th>
               </tr>
             </thead>
@@ -59,10 +66,36 @@ export function CommissionPayoutTable({
                     {units(row.products.count)} · {money(row.products.sold)}
                   </td>
                   <td className="p-3 text-right tabular-nums">{money(row.products.commission)}</td>
+                  <td className="p-3 text-right font-semibold tabular-nums">{money(row.sold)}</td>
                   <td className="p-3 text-right font-semibold tabular-nums">{money(row.total)}</td>
                 </tr>
               ))}
             </tbody>
+            <tfoot className="border-t-2 bg-secondary/30 font-semibold">
+              <tr>
+                <th scope="row" className="p-3 text-left">
+                  Total
+                </th>
+                <td className="p-3 text-right tabular-nums">
+                  {money(sum(commissions.map((row) => row.services.sold)))}
+                </td>
+                <td className="p-3 text-right tabular-nums">
+                  {money(sum(commissions.map((row) => row.services.commission)))}
+                </td>
+                <td className="p-3 text-right tabular-nums">
+                  {money(sum(commissions.map((row) => row.products.sold)))}
+                </td>
+                <td className="p-3 text-right tabular-nums">
+                  {money(sum(commissions.map((row) => row.products.commission)))}
+                </td>
+                <td className="p-3 text-right tabular-nums">
+                  {money(sum(commissions.map((row) => row.sold)))}
+                </td>
+                <td className="p-3 text-right tabular-nums">
+                  {money(sum(commissions.map((row) => row.total)))}
+                </td>
+              </tr>
+            </tfoot>
           </table>
         </div>
       )}
@@ -85,7 +118,7 @@ export function CommissionPayoutList({
           <span>
             {row.stylistName}
             <span className="block text-xs text-muted-foreground">
-              Servicios {money(row.services.commission)} · Productos{' '}
+              Vendió {money(row.sold)} · Servicios {money(row.services.commission)} · Productos{' '}
               {money(row.products.commission)}
             </span>
           </span>
@@ -121,6 +154,7 @@ export function CommissionPayoutPrint({
                 label={`Productos (${units(row.products.count)}) de ${money(row.products.sold)}`}
                 value={money(row.products.commission)}
               />
+              <PrintPair label="Total de venta" value={money(row.sold)} />
               <PrintPair label="Total a pagar" value={money(row.total)} strong />
             </dl>
           </div>

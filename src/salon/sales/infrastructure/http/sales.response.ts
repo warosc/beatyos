@@ -163,6 +163,8 @@ export class StylistCommissionResponse {
   stylistName!: string;
   @ApiProperty({ type: CommissionBucketResponse }) services!: CommissionBucketResponse;
   @ApiProperty({ type: CommissionBucketResponse }) products!: CommissionBucketResponse;
+  /** Servicios más productos vendidos a su nombre, después de descuentos. */
+  sold!: string;
   /** Servicios más productos: lo que se le entrega. */
   total!: string;
 }
@@ -208,6 +210,7 @@ export const toSalesSummaryResponse = (
     stylistName: row.stylistName,
     services: bucketResponse(row.services),
     products: bucketResponse(row.products),
+    sold: row.sold.toDecimalString(),
     total: row.total.toDecimalString(),
   })),
 });

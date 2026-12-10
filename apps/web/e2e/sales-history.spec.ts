@@ -54,6 +54,24 @@ const summary = {
     { method: 'CASH', received: '112.00', refunded: '0.00', net: '112.00' },
     { method: 'CARD', received: '80.00', refunded: '30.00', net: '50.00' },
   ],
+  commissions: [
+    {
+      stylistId: 'st-ana',
+      stylistName: 'Ana Ruiz',
+      services: { count: 1, sold: '50.00', commission: '7.50' },
+      products: { count: 0, sold: '0.00', commission: '0.00' },
+      sold: '50.00',
+      total: '7.50',
+    },
+    {
+      stylistId: 'st-sofia',
+      stylistName: 'Sofía López',
+      services: { count: 1, sold: '100.00', commission: '15.00' },
+      products: { count: 1, sold: '12.00', commission: '1.20' },
+      sold: '112.00',
+      total: '16.20',
+    },
+  ],
 };
 
 async function mockSales(
@@ -196,6 +214,15 @@ test('Caja resume el turno por método y lo recuerda al cerrar', async ({ page }
   await page.goto('/caja');
 
   await expect(page.getByRole('row', { name: /Tarjeta/ })).toContainText(/Q\s*50\.00/);
+
+  // Cada profesional con su total de venta; sumados cuadran con lo vendido en el turno.
+  const comisiones = page.getByRole('region', { name: 'Comisiones del turno' });
+  await expect(comisiones.getByRole('columnheader', { name: 'Total de venta' })).toBeVisible();
+  await expect(comisiones.getByRole('row', { name: /Sofía López/ })).toContainText(
+    /Q\s*112\.00.*Q\s*16\.20/,
+  );
+  await expect(comisiones.locator('tfoot tr')).toContainText(/Q\s*162\.00.*Q\s*23\.70/);
+
   await page.getByRole('button', { name: 'Cerrar caja' }).click();
   await expect(page.getByRole('dialog', { name: 'Caja' })).toContainText(
     /Tarjeta del turno.*Q\s*50\.00/,
