@@ -47,11 +47,11 @@ export function CommissionPayoutTable({
               <tr>
                 <th className="p-3 text-left font-medium">Profesional</th>
                 <th className="p-3 text-right font-medium">Servicios</th>
-                <th className="p-3 text-right font-medium">Comisión</th>
+                <th className="p-3 text-right font-medium">Comisión servicios</th>
                 <th className="p-3 text-right font-medium">Productos</th>
-                <th className="p-3 text-right font-medium">Comisión</th>
+                <th className="p-3 text-right font-medium">Comisión productos</th>
                 <th className="p-3 text-right font-medium">Total de venta</th>
-                <th className="p-3 text-right font-medium">Total a pagar</th>
+                <th className="p-3 text-right font-medium">Total comisión</th>
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -155,7 +155,7 @@ export function CommissionPayoutPrint({
                 value={money(row.products.commission)}
               />
               <PrintPair label="Total de venta" value={money(row.sold)} />
-              <PrintPair label="Total a pagar" value={money(row.total)} strong />
+              <PrintPair label="Total comisión" value={money(row.total)} strong />
             </dl>
           </div>
         ))
