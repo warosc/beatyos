@@ -34,6 +34,8 @@ type Session = {
   closedById: string | null;
   openingFloat: string;
   cashSales: string;
+  /** Neto de gastos, retiros, devoluciones y entradas: ya está restado de lo esperado. */
+  netMovements: string;
   expectedAmount: string;
   countedAmount: string | null;
   difference: string | null;
@@ -130,10 +132,23 @@ export function CashDesk() {
       </Can>
       {session ? (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             <Metric label="Fondo inicial" value={session.openingFloat} />
             <Metric label="Ventas en efectivo" value={session.cashSales} />
-            <Metric label="Efectivo esperado" value={session.expectedAmount} />
+            {/* Visible aparte: si solo se refleja dentro de lo esperado, junto con el fondo,
+                parece que el gasto no se descontó. */}
+            <Metric
+              label="Gastos y retiros"
+              value={session.netMovements}
+              signed
+              hint="Ya restados de lo esperado"
+            />
+            <Metric
+              label="Efectivo esperado"
+              value={session.expectedAmount}
+              hint="Fondo + ventas − gastos y retiros"
+              strong
+            />
             <Card className="p-5">
               <p className="text-sm text-muted-foreground">Estado</p>
               <p className="mt-3 flex items-center gap-2 text-xl font-bold text-success">
@@ -285,11 +300,32 @@ export function CashDesk() {
     </div>
   );
 }
-function Metric({ label, value }: { label: string; value: string }) {
+function Metric({
+  label,
+  value,
+  hint,
+  signed = false,
+  strong = false,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  /** Muestra el signo: «−» lo que salió del cajón, «+» lo que entró. */
+  signed?: boolean;
+  strong?: boolean;
+}) {
+  const amount = Number(value);
   return (
-    <Card className="p-5">
+    <Card className={strong ? 'border-primary/40 p-5' : 'p-5'}>
       <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="mt-3 text-3xl font-bold">{money(value)}</p>
+      <p
+        className={`mt-3 text-3xl font-bold tabular-nums ${signed && amount < 0 ? 'text-danger' : ''}`}
+      >
+        {signed && amount !== 0
+          ? `${amount < 0 ? '−' : '+'} ${money(Math.abs(amount))}`
+          : money(value)}
+      </p>
+      {hint && <p className="mt-2 text-xs text-muted-foreground">{hint}</p>}
     </Card>
   );
 }
@@ -351,8 +387,34 @@ function CashForm({
         </h2>
         {action === 'close' && (
           <div className="space-y-2 rounded-xl bg-secondary p-3 text-sm">
+            {session && (
+              // El desglose de lo esperado: así se ve que los gastos y retiros ya se restaron.
+              <dl aria-label="Efectivo esperado" className="space-y-1">
+                <div className="flex justify-between gap-3">
+                  <dt>Fondo inicial</dt>
+                  <dd className="tabular-nums">{money(session.openingFloat)}</dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt>Ventas en efectivo</dt>
+                  <dd className="tabular-nums">+ {money(session.cashSales)}</dd>
+                </div>
+                {Number(session.netMovements) !== 0 && (
+                  <div className="flex justify-between gap-3">
+                    <dt>Gastos y retiros</dt>
+                    <dd className="tabular-nums">
+                      {Number(session.netMovements) < 0 ? '−' : '+'}{' '}
+                      {money(Math.abs(Number(session.netMovements)))}
+                    </dd>
+                  </div>
+                )}
+                <div className="flex justify-between gap-3 border-t border-foreground/20 pt-1 font-semibold">
+                  <dt>Efectivo esperado</dt>
+                  <dd className="tabular-nums">{money(expected ?? 0)}</dd>
+                </div>
+              </dl>
+            )}
             <p>
-              El sistema espera <strong>{money(expected ?? 0)}</strong> en efectivo. Cuéntalo antes
+              Cuenta <strong>todo</strong> el efectivo del cajón, incluido el fondo inicial, antes
               de continuar.
             </p>
             {shift.data &&

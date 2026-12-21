@@ -414,6 +414,7 @@ test('cobra en Caja un servicio de estilista y muestra el vuelto', async ({ page
                 closedAt: null,
                 openingFloat: '100.00',
                 cashSales: '0.00',
+                netMovements: '0.00',
                 expectedAmount: '100.00',
                 countedAmount: null,
                 difference: null,

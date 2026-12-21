@@ -82,7 +82,7 @@ export function ShiftSummary({ shift }: { shift: Shift }) {
                   </td>
                   <td className="p-3 text-xs text-muted-foreground">
                     {method === 'CASH'
-                      ? 'El efectivo contado al cerrar'
+                      ? 'Solo ventas. El cajón se cuadra con «Efectivo esperado», que suma el fondo y resta gastos y retiros'
                       : method === 'CARD'
                         ? 'El cierre del datáfono'
                         : method === 'TRANSFER'

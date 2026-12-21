@@ -186,7 +186,9 @@ test('no deja anular una venta en efectivo con la caja cerrada', async ({ page }
   await expect(venta.getByRole('button', { name: 'Anular venta' })).toBeDisabled();
 });
 
-test('Caja resume el turno por método y lo recuerda al cerrar', async ({ page }) => {
+test('Caja resume el turno por método, resta los gastos y lo recuerda al cerrar', async ({
+  page,
+}) => {
   await mockSales(page);
   const session = {
     id: 'cash-1',
@@ -197,11 +199,21 @@ test('Caja resume el turno por método y lo recuerda al cerrar', async ({ page }
     closedById: null,
     openingFloat: '100.00',
     cashSales: '112.00',
-    expectedAmount: '212.00',
+    // Un gasto de Q18 pagado con el efectivo del cajón: 100 + 112 − 18.
+    netMovements: '-18.00',
+    expectedAmount: '194.00',
     countedAmount: null,
     difference: null,
     currency: 'GTQ',
-    movements: [],
+    movements: [
+      {
+        id: 'm-1',
+        type: 'EXPENSE',
+        amount: '18.00',
+        concept: 'Nuestro Diario',
+        occurredAt: new Date().toISOString(),
+      },
+    ],
   };
   await page.route('**/api/cash?**', (r) =>
     r.fulfill({
@@ -214,6 +226,13 @@ test('Caja resume el turno por método y lo recuerda al cerrar', async ({ page }
   await page.goto('/caja');
 
   await expect(page.getByRole('row', { name: /Tarjeta/ })).toContainText(/Q\s*50\.00/);
+  // El gasto se ve restado, no solo escondido dentro de lo esperado.
+  await expect(page.getByText('Gastos y retiros', { exact: true }).locator('..')).toContainText(
+    /−\s*Q\s*18\.00/,
+  );
+  await expect(page.getByText('Efectivo esperado', { exact: true }).locator('..')).toContainText(
+    /Q\s*194\.00/,
+  );
 
   // Cada profesional con su total de venta; sumados cuadran con lo vendido en el turno.
   const comisiones = page.getByRole('region', { name: 'Comisiones del turno' });
@@ -224,7 +243,9 @@ test('Caja resume el turno por método y lo recuerda al cerrar', async ({ page }
   await expect(comisiones.locator('tfoot tr')).toContainText(/Q\s*162\.00.*Q\s*23\.70/);
 
   await page.getByRole('button', { name: 'Cerrar caja' }).click();
-  await expect(page.getByRole('dialog', { name: 'Caja' })).toContainText(
-    /Tarjeta del turno.*Q\s*50\.00/,
+  const cierre = page.getByRole('dialog', { name: 'Caja' });
+  await expect(cierre.getByLabel('Efectivo esperado')).toContainText(
+    /Fondo inicial.*Q\s*100\.00.*Ventas en efectivo.*Q\s*112\.00.*Gastos y retiros.*−\s*Q\s*18\.00.*Efectivo esperado.*Q\s*194\.00/,
   );
+  await expect(cierre).toContainText(/Tarjeta del turno.*Q\s*50\.00/);
 });
